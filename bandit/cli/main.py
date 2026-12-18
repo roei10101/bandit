@@ -4,6 +4,7 @@
 # SPDX-License-Identifier: Apache-2.0
 """Bandit is a tool designed to find common security issues in Python code."""
 import argparse
+import configparser
 import fnmatch
 import logging
 import os
@@ -73,6 +74,26 @@ def _get_options_from_ini(ini_path, target):
         return utils.parse_ini_file(ini_file)
     else:
         return None
+
+
+def _get_bool_from_ini(ini_options, key):
+    """Return the boolean value of an ini option, or None when it is unset.
+
+    Values in the ini file are read as strings, so a value such as "false"
+    would be truthy if it were used as is.
+    """
+    value = ini_options.get(key)
+    if value is None:
+        return None
+    try:
+        return configparser.ConfigParser.BOOLEAN_STATES[value.strip().lower()]
+    except KeyError:
+        LOG.error(
+            "Invalid value for %s in ini file: %r (expected a boolean)",
+            key,
+            value,
+        )
+        sys.exit(2)
 
 
 def _init_extensions():
@@ -502,7 +523,7 @@ def main():
         args.recursive = _log_option_source(
             parser.get_default("recursive"),
             args.recursive,
-            ini_options.get("recursive"),
+            _get_bool_from_ini(ini_options, "recursive"),
             "recursive scan",
         )
 
@@ -565,28 +586,28 @@ def main():
         args.verbose = _log_option_source(
             parser.get_default("verbose"),
             args.verbose,
-            ini_options.get("verbose"),
+            _get_bool_from_ini(ini_options, "verbose"),
             "output extra information",
         )
 
         args.debug = _log_option_source(
             parser.get_default("debug"),
             args.debug,
-            ini_options.get("debug"),
+            _get_bool_from_ini(ini_options, "debug"),
             "debug mode",
         )
 
         args.quiet = _log_option_source(
             parser.get_default("quiet"),
             args.quiet,
-            ini_options.get("quiet"),
+            _get_bool_from_ini(ini_options, "quiet"),
             "silent mode",
         )
 
         args.ignore_nosec = _log_option_source(
             parser.get_default("ignore_nosec"),
             args.ignore_nosec,
-            ini_options.get("ignore-nosec"),
+            _get_bool_from_ini(ini_options, "ignore-nosec"),
             "do not skip lines with # nosec",
         )
 

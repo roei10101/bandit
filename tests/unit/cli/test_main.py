@@ -175,6 +175,43 @@ class BanditCLIMainTests(testtools.TestCase):
             bandit._log_option_source(None, None, None, option_name)
         )
 
+    def test_get_bool_from_ini_false_values(self):
+        # Test that ini values meaning false are not read as truthy strings
+        for value in ("false", "False", "no", "0", "off", " false "):
+            self.assertIs(
+                False,
+                bandit._get_bool_from_ini(
+                    {"ignore-nosec": value}, "ignore-nosec"
+                ),
+            )
+
+    def test_get_bool_from_ini_true_values(self):
+        # Test that ini values meaning true are read as True
+        for value in ("true", "True", "yes", "1", "on"):
+            self.assertIs(
+                True,
+                bandit._get_bool_from_ini({"recursive": value}, "recursive"),
+            )
+
+    def test_get_bool_from_ini_missing(self):
+        # Test that None is returned when the option is not in the ini file
+        self.assertIsNone(bandit._get_bool_from_ini({}, "recursive"))
+
+    def test_get_bool_from_ini_invalid(self):
+        # Test that bandit exits when the value is not a boolean
+        with mock.patch("bandit.cli.main.LOG.error") as err_mock:
+            self.assertRaisesRegex(
+                SystemExit,
+                "2",
+                bandit._get_bool_from_ini,
+                {"quiet": "maybe"},
+                "quiet",
+            )
+            self.assertEqual(
+                "Invalid value for %s in ini file: %r (expected a boolean)",
+                err_mock.call_args[0][0],
+            )
+
     @mock.patch("sys.argv", ["bandit", "-c", "bandit.yaml", "test"])
     def test_main_config_unopenable(self):
         # Test that bandit exits when a config file cannot be opened
